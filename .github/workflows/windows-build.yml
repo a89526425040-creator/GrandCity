@@ -30,8 +30,12 @@ jobs:
           test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/windows_debug_x86_64.exe"
           godot --version
 
-      - name: Validate project and scripts
-        run: godot --headless --editor --path . --quit
+      - name: Validate project, scripts and game startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit
+          godot --headless --path . --quit-after 5
 
       - name: Export self-contained Windows executable
         shell: bash
