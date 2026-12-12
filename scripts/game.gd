@@ -240,10 +240,10 @@ func _build_traffic() -> void:
 		var traffic_car := CharacterBody3D.new()
 		traffic_car.name = "TrafficCar_%02d" % i
 		traffic_car.set_script(load("res://scripts/traffic_car.gd"))
-		traffic_car.start_segment = i % 4
-		traffic_car.start_progress = 0.12 + float(i / 4) * 0.48
-		traffic_car.cruise_speed = 9.0 + float(i % 3) * 1.5
-		traffic_car.paint_color = traffic_colors[i % traffic_colors.size()]
+		traffic_car.set("start_segment", i % 4)
+		traffic_car.set("start_progress", 0.12 + float(i / 4) * 0.48)
+		traffic_car.set("cruise_speed", 9.0 + float(i % 3) * 1.5)
+		traffic_car.set("paint_color", traffic_colors[i % traffic_colors.size()])
 		add_child(traffic_car)
 
 func _build_hud() -> void:
