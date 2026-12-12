@@ -10,7 +10,7 @@ var mission_label: Label
 var shop_panel: PanelContainer
 var shop_status: Label
 var weapon_label: Label
-var shop_position := Vector3(22, 0, 22)
+var shop_position := Vector3(-18, 0, 18)
 var selected_weapon := "Нет"
 var weapon_model: Node3D
 
