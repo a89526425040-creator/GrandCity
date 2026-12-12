@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+signal traffic_bumped
+
 @export var walk_speed: float = 6.0
 @export var acceleration: float = 18.0
 @export var mouse_sensitivity: float = 0.0025
@@ -11,6 +13,7 @@ var right_leg: Node3D
 var left_arm: Node3D
 var right_arm: Node3D
 var walk_phase := 0.0
+var _traffic_contacts: Dictionary = {}
 
 func _ready() -> void:
 	var collision := CollisionShape3D.new()
@@ -76,6 +79,16 @@ func _physics_process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_SPACE) and is_on_floor():
 		velocity.y = 7.0
 	move_and_slide()
+	var current_traffic_contacts: Dictionary = {}
+	for collision_index in range(get_slide_collision_count()):
+		var hit := get_slide_collision(collision_index)
+		var other := hit.get_collider()
+		if other is Node3D and other.is_in_group("traffic"):
+			var traffic_id := other.get_instance_id()
+			current_traffic_contacts[traffic_id] = true
+			if not _traffic_contacts.has(traffic_id):
+				traffic_bumped.emit()
+	_traffic_contacts = current_traffic_contacts
 	if input_vector.length() > 0.05 and is_on_floor():
 		walk_phase += delta * 9.5
 		left_leg.rotation.x = sin(walk_phase) * 0.55
