@@ -495,30 +495,49 @@ func _exit_car() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
  
 func _check_traffic_impacts() -> void:
-	if driving or (shop_panel != null and shop_panel.visible):
+	if shop_panel != null and shop_panel.visible:
 		return
 	var current_contacts: Dictionary = {}
+	var impact_vehicle: bool = driving
+	var impact_target: Node3D = car if impact_vehicle else player
+	if not is_instance_valid(impact_target):
+		return
+
 	for traffic_car in get_tree().get_nodes_in_group("traffic"):
 		if not is_instance_valid(traffic_car):
 			continue
-		var local_player: Vector3 = traffic_car.to_local(player.global_position)
-		var touching: bool = absf(local_player.x) < 1.35 and absf(local_player.z) < 2.35 and absf(local_player.y) < 2.0
+		# Проверяем пересечение в локальных координатах движущегося автомобиля.
+		# Порог увеличен, чтобы столкновения на скорости не пропускались между кадрами.
+		var local_target: Vector3 = traffic_car.to_local(impact_target.global_position)
+		var touching: bool
+		if impact_vehicle:
+			touching = absf(local_target.x) < 2.15 and absf(local_target.z) < 3.65 and absf(local_target.y) < 2.0
+		else:
+			touching = absf(local_target.x) < 1.35 and absf(local_target.z) < 2.35 and absf(local_target.y) < 2.0
 		if touching:
 			var traffic_id: int = traffic_car.get_instance_id()
 			current_contacts[traffic_id] = true
 			if not _traffic_contact_ids.has(traffic_id):
 				traffic_hits += 1
 				if traffic_hits >= 5:
-					_trigger_traffic_easter_egg()
+					_trigger_traffic_easter_egg(impact_vehicle)
+					return
 	_traffic_contact_ids = current_contacts
 
-func _trigger_traffic_easter_egg() -> void:
+func _trigger_traffic_easter_egg(by_vehicle: bool) -> void:
 	traffic_hits = 0
 	_traffic_contact_ids.clear()
-	player.global_position = player_spawn
-	player.velocity = Vector3.ZERO
-	player.rotation.y = 0.0
-	player.camera.rotation.x = deg_to_rad(-14)
+	if by_vehicle:
+		car.global_position = Vector3(0, 0.1, 2)
+		car.global_rotation = Vector3.ZERO
+		car.speed = 0.0
+		car.velocity = Vector3.ZERO
+		car.camera.current = true
+	else:
+		player.global_position = player_spawn
+		player.velocity = Vector3.ZERO
+		player.rotation.y = 0.0
+		player.camera.rotation.x = deg_to_rad(-14)
 	error_label.show()
 	error_timer.start()
 
