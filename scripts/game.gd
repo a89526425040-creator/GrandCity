@@ -17,6 +17,10 @@ var traffic_hits := 0
 var error_label: Label
 var error_timer: Timer
 var player_spawn := Vector3(0, 0.15, 8)
+var traffic_hits := 0
+var error_label: Label
+var error_timer: Timer
+var player_spawn := Vector3(0, 0.15, 8)
 
 func _ready() -> void:
 	_build_environment()
@@ -473,6 +477,33 @@ func _build_hud() -> void:
 	error_timer.timeout.connect(func(): error_label.hide())
 	layer.add_child(error_timer)
 
+	error_label = Label.new()
+	error_label.name = "VehicleImpactError"
+	error_label.anchor_left = 0.5
+	error_label.anchor_top = 0.38
+	error_label.anchor_right = 0.5
+	error_label.anchor_bottom = 0.38
+	error_label.offset_left = -330
+	error_label.offset_top = -70
+	error_label.offset_right = 330
+	error_label.offset_bottom = 70
+	error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	error_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	error_label.add_theme_font_size_override("font_size", 30)
+	error_label.add_theme_color_override("font_color", Color(1.0, 0.18, 0.12))
+	error_label.add_theme_color_override("font_shadow_color", Color.BLACK)
+	error_label.add_theme_constant_override("shadow_offset_x", 3)
+	error_label.add_theme_constant_override("shadow_offset_y", 3)
+	error_label.text = "FATAL ERROR\\nVEHICLE IMPACT LIMIT EXCEEDED\\nRESPAWNING..."
+	error_label.hide()
+	layer.add_child(error_label)
+
+	error_timer = Timer.new()
+	error_timer.one_shot = true
+	error_timer.wait_time = 2.8
+	error_timer.timeout.connect(func(): error_label.hide())
+	layer.add_child(error_timer)
+
 func _enter_car() -> void:
 	driving = true
 	car.set_physics_process(true)
@@ -492,6 +523,18 @@ func _exit_car() -> void:
 	player.set_physics_process(true)
 	player.camera.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _on_player_traffic_bumped() -> void:
+	traffic_hits += 1
+	if traffic_hits < 5:
+		return
+	traffic_hits = 0
+	player.global_position = player_spawn
+	player.velocity = Vector3.ZERO
+	player.rotation.y = 0.0
+	player.camera.rotation.x = deg_to_rad(-14)
+	error_label.show()
+	error_timer.start()
 
 func _on_player_traffic_bumped() -> void:
 	traffic_hits += 1
