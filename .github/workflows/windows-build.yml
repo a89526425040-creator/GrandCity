@@ -33,11 +33,19 @@ jobs:
       - name: Validate project and scripts
         run: godot --headless --editor --path . --quit
 
-      - name: Export Windows build
+      - name: Export self-contained Windows executable
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p build
           godot --headless --path . --export-release "Windows Desktop" build/GrandCity.exe
           test -s build/GrandCity.exe
+          if [ -f build/GrandCity.pck ]; then
+            echo "ERROR: PCK was exported separately; expected resources embedded in EXE."
+            exit 1
+          fi
+          file build/GrandCity.exe
+          ls -lh build/GrandCity.exe
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
