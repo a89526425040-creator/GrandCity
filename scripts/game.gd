@@ -22,8 +22,7 @@ func _process(_delta: float) -> void:
 	if driving:
 		prompt_label.text = "E — выйти из автомобиля"
 	else:
-		var distance := player.global_position.distance_to(car.global_position)
-		prompt_label.text = "E — сесть в автомобиль" if distance < 4.0 else "WASD — движение   SPACE — прыжок"
+		prompt_label.text = "E — сесть в автомобиль" if player.global_position.distance_to(car.global_position) < 4.0 else "WASD — движение   SPACE — прыжок"
 	hud_label.text = "GRANDCITY     $ %s     ЗДОРОВЬЕ 100     РОЗЫСК: 0" % _format_cash(cash)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -39,109 +38,184 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.12, 0.28, 0.48)
-	sky_mat.sky_horizon_color = Color(0.72, 0.78, 0.82)
-	sky_mat.ground_bottom_color = Color(0.12, 0.13, 0.15)
-	sky_mat.ground_horizon_color = Color(0.48, 0.5, 0.48)
+	sky_mat.sky_top_color = Color(0.055, 0.13, 0.27)
+	sky_mat.sky_horizon_color = Color(0.62, 0.72, 0.82)
+	sky_mat.ground_bottom_color = Color(0.09, 0.105, 0.12)
+	sky_mat.ground_horizon_color = Color(0.38, 0.42, 0.43)
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.68, 0.78)
-	env.ambient_light_energy = 0.7
+	env.ambient_light_color = Color(0.62, 0.69, 0.82)
+	env.ambient_light_energy = 0.72
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.ssao_enabled = true
+	env.ssao_radius = 2.0
+	env.ssao_intensity = 1.25
 	world.environment = env
 	add_child(world)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.25
+	sun.rotation_degrees = Vector3(-43, -32, 0)
+	sun.light_color = Color(1.0, 0.91, 0.78)
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 110.0
+	sun.shadow_blur = 2.0
 	add_child(sun)
 
 	var ground := StaticBody3D.new()
-	ground.name = "Ground"
 	var ground_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(260, 260)
+	plane.size = Vector2(280, 280)
 	ground_mesh.mesh = plane
-	var ground_mat := StandardMaterial3D.new()
-	ground_mat.albedo_color = Color(0.19, 0.23, 0.2)
-	ground_mat.roughness = 1.0
-	ground_mesh.material_override = ground_mat
+	ground_mesh.material_override = _mat(Color(0.16, 0.205, 0.17), 0.0, 1.0)
 	ground.add_child(ground_mesh)
 	var ground_collision := CollisionShape3D.new()
 	var ground_shape := BoxShape3D.new()
-	ground_shape.size = Vector3(260, 0.2, 260)
+	ground_shape.size = Vector3(280, 0.2, 280)
 	ground_collision.shape = ground_shape
 	ground_collision.position.y = -0.1
 	ground.add_child(ground_collision)
 	add_child(ground)
 
-	_add_road(Vector3(0, 0.015, 0), Vector3(18, 0.03, 220))
-	_add_road(Vector3(0, 0.02, 0), Vector3(220, 0.03, 18))
-	for i in range(-9, 10):
+	_add_road(Vector3(0, 0.015, 0), Vector3(20, 0.03, 240))
+	_add_road(Vector3(0, 0.02, 0), Vector3(240, 0.03, 20))
+	for side in [-1.0, 1.0]:
+		_add_box(Vector3(side * 11.0, 0.1, 0), Vector3(2, 0.2, 240), _mat(Color(0.48, 0.49, 0.47), 0, 1))
+		_add_box(Vector3(0, 0.1, side * 11.0), Vector3(240, 0.2, 2), _mat(Color(0.48, 0.49, 0.47), 0, 1))
+	for i in range(-11, 12):
 		if i == 0:
 			continue
-		_add_box_visual(Vector3(0, 0.04, i * 10.0), Vector3(0.16, 0.02, 4.0), Color(0.9, 0.78, 0.34))
-		_add_box_visual(Vector3(i * 10.0, 0.04, 0), Vector3(4.0, 0.02, 0.16), Color(0.9, 0.78, 0.34))
+		var offset := float(i) * 9.0
+		_add_box(Vector3(0, 0.043, offset), Vector3(0.13, 0.018, 3.2), _mat(Color(0.88, 0.83, 0.66), 0, 0.9))
+		_add_box(Vector3(offset, 0.043, 0), Vector3(3.2, 0.018, 0.13), _mat(Color(0.88, 0.83, 0.66), 0, 0.9))
+	_build_street_furniture()
 
 func _build_city() -> void:
-	var palette := [Color(0.42, 0.44, 0.46), Color(0.55, 0.48, 0.39), Color(0.34, 0.4, 0.46), Color(0.58, 0.57, 0.52), Color(0.3, 0.34, 0.36)]
+	var palette := [Color(0.36, 0.39, 0.42), Color(0.49, 0.43, 0.36), Color(0.28, 0.35, 0.41), Color(0.54, 0.53, 0.48), Color(0.27, 0.30, 0.32)]
 	for x in range(-5, 6):
 		for z in range(-5, 6):
 			if abs(x) <= 1 or abs(z) <= 1:
 				continue
-			var height := 8.0 + float(((x * 17 + z * 11) % 7 + 7) % 7) * 2.2
-			var size := Vector3(7.0, height, 7.0)
-			var pos := Vector3(x * 20.0, height * 0.5, z * 20.0)
-			_create_building(pos, size, palette[abs(x * 3 + z * 5) % palette.size()])
+			var seed_value := abs(x * 17 + z * 11)
+			var height := 9.0 + float(seed_value % 7) * 2.4
+			var dims := Vector3(7.0 + float(seed_value % 3) * 0.7, height, 7.0 + float((seed_value + 1) % 3) * 0.7)
+			_create_building(Vector3(x * 20.0, height * 0.5, z * 20.0), dims, palette[seed_value % palette.size()], seed_value)
 
-func _create_building(at: Vector3, dimensions: Vector3, tint: Color) -> void:
+func _create_building(at: Vector3, dims: Vector3, tint: Color, seed_value: int) -> void:
 	var building := StaticBody3D.new()
 	building.position = at
-	var mesh_instance := MeshInstance3D.new()
+	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = dimensions
-	mesh_instance.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mat.roughness = 0.82
-	mesh_instance.material_override = mat
-	building.add_child(mesh_instance)
+	box.size = dims
+	mesh.mesh = box
+	mesh.material_override = _mat(tint, 0.08, 0.78)
+	building.add_child(mesh)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = dimensions
+	shape.size = dims
 	collision.shape = shape
 	building.add_child(collision)
+	var trim := _make_box(Vector3(0, dims.y * 0.5 + 0.12, 0), Vector3(dims.x + 0.35, 0.24, dims.z + 0.35), _mat(tint.darkened(0.2), 0.1, 0.6))
+	building.add_child(trim)
+
+	var window_mat := _mat(Color(0.075, 0.16, 0.22), 0.32, 0.22)
+	var lit_mat := _mat(Color(0.9, 0.66, 0.34), 0.1, 0.25)
+	lit_mat.emission_enabled = true
+	lit_mat.emission = Color(0.7, 0.38, 0.12)
+	lit_mat.emission_energy_multiplier = 0.35
+	for floor_index in range(1, int(dims.y / 3.0)):
+		for column in range(2):
+			var xp := -dims.x * 0.24 + float(column) * dims.x * 0.48
+			var yp := -dims.y * 0.5 + floor_index * 3.0
+			var front := _make_box(Vector3(xp, yp, -dims.z * 0.5 - 0.045), Vector3(1.15, 1.25, 0.07), lit_mat if (seed_value + floor_index + column) % 6 == 0 else window_mat)
+			building.add_child(front)
+			building.add_child(_make_box(Vector3(xp, yp, dims.z * 0.5 + 0.045), Vector3(1.15, 1.25, 0.07), window_mat))
+			building.add_child(_make_box(Vector3(-dims.x * 0.5 - 0.045, yp, xp), Vector3(0.07, 1.25, 1.15), window_mat))
+			building.add_child(_make_box(Vector3(dims.x * 0.5 + 0.045, yp, xp), Vector3(0.07, 1.25, 1.15), window_mat))
+	var storefront := _make_box(Vector3(0, -dims.y * 0.5 + 1.25, -dims.z * 0.5 - 0.055), Vector3(dims.x * 0.72, 2.25, 0.09), _mat(Color(0.07, 0.12, 0.15), 0.3, 0.2))
+	building.add_child(storefront)
+	var sign_mat := _mat(Color(0.12, 0.35, 0.42), 0.2, 0.3)
+	sign_mat.emission_enabled = true
+	sign_mat.emission = Color(0.04, 0.16, 0.2)
+	sign_mat.emission_energy_multiplier = 0.65
+	building.add_child(_make_box(Vector3(0, -dims.y * 0.5 + 2.65, -dims.z * 0.5 - 0.12), Vector3(dims.x * 0.78, 0.42, 0.12), sign_mat))
 	add_child(building)
-	# Simple rows of lit windows make the block read as a city.
-	var floors := int(dimensions.y / 3.0)
-	for floor_index in range(1, floors):
-		for side in [-1.0, 1.0]:
-			var window := MeshInstance3D.new()
-			var window_mesh := BoxMesh.new()
-			window_mesh.size = Vector3(1.0, 1.1, 0.06)
-			window.mesh = window_mesh
-			window.position = Vector3(side * dimensions.x * 0.24, -dimensions.y * 0.5 + floor_index * 3.0, -dimensions.z * 0.5 - 0.04)
-			var window_mat := StandardMaterial3D.new()
-			window_mat.albedo_color = Color(0.16, 0.22, 0.27)
-			window_mat.metallic = 0.2
-			window.material_override = window_mat
-			building.add_child(window)
 
-func _add_road(at: Vector3, dimensions: Vector3) -> void:
-	_add_box_visual(at, dimensions, Color(0.075, 0.085, 0.095))
+func _build_street_furniture() -> void:
+	for offset in range(-100, 101, 25):
+		_add_lamp(Vector3(13.2, 0, float(offset)))
+		_add_lamp(Vector3(-13.2, 0, float(offset)))
+		_add_lamp(Vector3(float(offset), 0, 13.2))
+		_add_lamp(Vector3(float(offset), 0, -13.2))
+	for offset in range(-90, 91, 30):
+		_add_tree(Vector3(15.8, 0, float(offset)))
+		_add_tree(Vector3(-15.8, 0, float(offset)))
+		_add_tree(Vector3(float(offset), 0, 15.8))
+		_add_tree(Vector3(float(offset), 0, -15.8))
 
-func _add_box_visual(at: Vector3, dimensions: Vector3, tint: Color) -> void:
+func _add_lamp(at: Vector3) -> void:
+	var metal := _mat(Color(0.12, 0.14, 0.16), 0.75, 0.3)
+	var pole := MeshInstance3D.new()
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.055
+	pole_mesh.bottom_radius = 0.085
+	pole_mesh.height = 5.2
+	pole.mesh = pole_mesh
+	pole.position = at + Vector3(0, 2.6, 0)
+	pole.material_override = metal
+	add_child(pole)
+	_add_box(at + Vector3(0.45, 5.05, 0), Vector3(0.95, 0.09, 0.12), metal)
+	var lamp_mat := _mat(Color(1.0, 0.82, 0.55), 0, 0.2)
+	lamp_mat.emission_enabled = true
+	lamp_mat.emission = Color(1.0, 0.62, 0.28)
+	lamp_mat.emission_energy_multiplier = 1.2
+	_add_box(at + Vector3(0.82, 4.98, 0), Vector3(0.42, 0.14, 0.28), lamp_mat)
+
+func _add_tree(at: Vector3) -> void:
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.18
+	trunk_mesh.bottom_radius = 0.28
+	trunk_mesh.height = 2.5
+	trunk.mesh = trunk_mesh
+	trunk.position = at + Vector3(0, 1.25, 0)
+	trunk.material_override = _mat(Color(0.22, 0.13, 0.08), 0, 1)
+	add_child(trunk)
+	var crown := MeshInstance3D.new()
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.35
+	crown_mesh.height = 2.5
+	crown.mesh = crown_mesh
+	crown.position = at + Vector3(0, 3.15, 0)
+	crown.material_override = _mat(Color(0.12, 0.28, 0.16), 0, 1)
+	add_child(crown)
+
+func _mat(color: Color, metallic: float, roughness: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.metallic = metallic
+	material.roughness = roughness
+	return material
+
+func _make_box(at: Vector3, dims: Vector3, material: Material) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = dimensions
-	part.mesh = box
+	var mesh := BoxMesh.new()
+	mesh.size = dims
+	part.mesh = mesh
 	part.position = at
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mat.roughness = 0.95
-	part.material_override = mat
-	add_child(part)
+	part.material_override = material
+	return part
+
+func _add_box(at: Vector3, dims: Vector3, material: Material) -> void:
+	add_child(_make_box(at, dims, material))
+
+func _add_road(at: Vector3, dims: Vector3) -> void:
+	_add_box(at, dims, _mat(Color(0.055, 0.064, 0.073), 0, 0.96))
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -163,7 +237,7 @@ func _build_hud() -> void:
 	hud_label = Label.new()
 	hud_label.position = Vector2(24, 20)
 	hud_label.add_theme_font_size_override("font_size", 22)
-	hud_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	hud_label.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(hud_label)
 	prompt_label = Label.new()
 	prompt_label.anchor_left = 0.5
@@ -172,7 +246,7 @@ func _build_hud() -> void:
 	prompt_label.anchor_bottom = 1.0
 	prompt_label.position = Vector2(-190, -62)
 	prompt_label.add_theme_font_size_override("font_size", 18)
-	prompt_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	prompt_label.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(prompt_label)
 	mission_label = Label.new()
 	mission_label.text = "СВОБОДНЫЙ РЕЖИМ  •  ГОРОДСКОЙ РАЙОН"
