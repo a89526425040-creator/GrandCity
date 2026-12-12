@@ -1,4 +1,5 @@
 name: GrandCity Windows Build
+# CI validation includes headless editor and runtime checks.
 
 on:
   workflow_dispatch:
