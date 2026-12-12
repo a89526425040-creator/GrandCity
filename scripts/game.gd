@@ -14,6 +14,8 @@ var shop_position := Vector3(-18, 0, 18)
 var selected_weapon := "Нет"
 var weapon_model: Node3D
 var traffic_hits := 0
+var wanted_level: int = 0
+var police_cars: Array[Node3D] = []
 var error_label: Label
 var error_timer: Timer
 var player_spawn := Vector3(0, 0.15, 8)
@@ -39,7 +41,7 @@ func _process(_delta: float) -> void:
 	else:
 		prompt_label.text = "E — сесть в автомобиль" if player.global_position.distance_to(car.global_position) < 4.0 else "WASD — движение   SPACE — прыжок"
 	_check_traffic_impacts()
-	hud_label.text = "GRANDCITY     $ %s     ЗДОРОВЬЕ 100     РОЗЫСК: 0" % _format_cash(cash)
+	hud_label.text = "GRANDCITY     $ %s     ЗДОРОВЬЕ 100     РОЗЫСК: %s" % [_format_cash(cash), "★".repeat(wanted_level)]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -526,6 +528,8 @@ func _check_traffic_impacts() -> void:
 
 func _trigger_traffic_easter_egg(by_vehicle: bool) -> void:
 	traffic_hits = 0
+	wanted_level = mini(wanted_level + 1, 5)
+	_update_police_pursuit()
 	_traffic_contact_ids.clear()
 	if by_vehicle:
 		car.global_position = Vector3(0, 0.1, 2)
@@ -541,6 +545,25 @@ func _trigger_traffic_easter_egg(by_vehicle: bool) -> void:
 	error_label.show()
 	error_timer.start()
 
+
+
+func _update_police_pursuit() -> void:
+	var target: Node3D = car if driving else player
+	var desired_count: int = 2 if wanted_level == 1 else wanted_level + 1
+	while police_cars.size() < desired_count:
+		var index: int = police_cars.size()
+		var police := CharacterBody3D.new()
+		police.name = "PolicePursuit_%02d" % index
+		police.set_script(load("res://scripts/police_car.gd"))
+		var angle: float = float(index) * TAU / float(maxi(desired_count, 2))
+		police.position = target.global_position + Vector3(cos(angle) * 24.0, 0.1, sin(angle) * 24.0)
+		police.set("target", target)
+		add_child(police)
+		police_cars.append(police)
+	for police in police_cars:
+		if is_instance_valid(police):
+			police.set("target", target)
+			police.set("pursuit_active", true)
 
 func _format_cash(value: int) -> String:
 	var raw := str(value)
