@@ -1,0 +1,27 @@
+name: GrandCity Windows Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate project and scripts
+        run: godot --headless --editor --path . --quit
+      - name: Export Windows build
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-release "Windows Desktop" build/GrandCity.exe
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrandCity-Windows
+          path: build/
+          if-no-files-found: error
