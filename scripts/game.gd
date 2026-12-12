@@ -13,6 +13,7 @@ func _ready() -> void:
 	_build_city()
 	_build_player()
 	_build_car()
+	_build_traffic()
 	_build_hud()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -70,41 +71,42 @@ func _build_environment() -> void:
 	var ground := StaticBody3D.new()
 	var ground_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(280, 280)
+	plane.size = Vector2(520, 520)
 	ground_mesh.mesh = plane
 	ground_mesh.material_override = _mat(Color(0.16, 0.205, 0.17), 0.0, 1.0)
 	ground.add_child(ground_mesh)
 	var ground_collision := CollisionShape3D.new()
 	var ground_shape := BoxShape3D.new()
-	ground_shape.size = Vector3(280, 0.2, 280)
+	ground_shape.size = Vector3(520, 0.2, 520)
 	ground_collision.shape = ground_shape
 	ground_collision.position.y = -0.1
 	ground.add_child(ground_collision)
 	add_child(ground)
 
-	_add_road(Vector3(0, 0.015, 0), Vector3(20, 0.03, 240))
-	_add_road(Vector3(0, 0.02, 0), Vector3(240, 0.03, 20))
-	for side in [-1.0, 1.0]:
-		_add_box(Vector3(side * 11.0, 0.1, 0), Vector3(2, 0.2, 240), _mat(Color(0.48, 0.49, 0.47), 0, 1))
-		_add_box(Vector3(0, 0.1, side * 11.0), Vector3(240, 0.2, 2), _mat(Color(0.48, 0.49, 0.47), 0, 1))
-	for i in range(-11, 12):
-		if i == 0:
-			continue
-		var offset := float(i) * 9.0
-		_add_box(Vector3(0, 0.043, offset), Vector3(0.13, 0.018, 3.2), _mat(Color(0.88, 0.83, 0.66), 0, 0.9))
-		_add_box(Vector3(offset, 0.043, 0), Vector3(3.2, 0.018, 0.13), _mat(Color(0.88, 0.83, 0.66), 0, 0.9))
+	var sidewalk_mat := _mat(Color(0.48, 0.49, 0.47), 0, 1)
+	var line_mat := _mat(Color(0.88, 0.83, 0.66), 0, 0.9)
+	for road_coord in range(-240, 241, 80):
+		_add_road(Vector3(float(road_coord), 0.015, 0), Vector3(16, 0.03, 520))
+		_add_road(Vector3(0, 0.02, float(road_coord)), Vector3(520, 0.03, 16))
+		for side in [-1.0, 1.0]:
+			_add_box(Vector3(float(road_coord) + side * 8.8, 0.1, 0), Vector3(1.6, 0.2, 520), sidewalk_mat)
+			_add_box(Vector3(0, 0.1, float(road_coord) + side * 8.8), Vector3(520, 0.2, 1.6), sidewalk_mat)
+		for segment in range(-232, 233, 18):
+			_add_box(Vector3(float(road_coord), 0.043, float(segment)), Vector3(0.13, 0.018, 5.5), line_mat)
+			_add_box(Vector3(float(segment), 0.043, float(road_coord)), Vector3(5.5, 0.018, 0.13), line_mat)
 	_build_street_furniture()
 
 func _build_city() -> void:
-	var palette := [Color(0.36, 0.39, 0.42), Color(0.49, 0.43, 0.36), Color(0.28, 0.35, 0.41), Color(0.54, 0.53, 0.48), Color(0.27, 0.30, 0.32)]
-	for x in range(-5, 6):
-		for z in range(-5, 6):
-			if abs(x) <= 1 or abs(z) <= 1:
-				continue
-			var seed_value := abs(x * 17 + z * 11)
-			var height := 9.0 + float(seed_value % 7) * 2.4
-			var dims := Vector3(7.0 + float(seed_value % 3) * 0.7, height, 7.0 + float((seed_value + 1) % 3) * 0.7)
-			_create_building(Vector3(x * 20.0, height * 0.5, z * 20.0), dims, palette[seed_value % palette.size()], seed_value)
+	var palette := [Color(0.36, 0.39, 0.42), Color(0.49, 0.43, 0.36), Color(0.28, 0.35, 0.41), Color(0.54, 0.53, 0.48), Color(0.27, 0.30, 0.32), Color(0.42, 0.34, 0.29)]
+	for x in range(-3, 3):
+		for z in range(-3, 3):
+			var seed_value := abs(x * 37 + z * 23)
+			var height := 11.0 + float(seed_value % 11) * 2.8
+			var width := 22.0 + float(seed_value % 4) * 3.0
+			var depth := 22.0 + float((seed_value + 2) % 4) * 3.0
+			var dims := Vector3(width, height, depth)
+			var center := Vector3(float(x) * 80.0 + 40.0, height * 0.5, float(z) * 80.0 + 40.0)
+			_create_building(center, dims, palette[seed_value % palette.size()], seed_value)
 
 func _create_building(at: Vector3, dims: Vector3, tint: Color, seed_value: int) -> void:
 	var building := StaticBody3D.new()
@@ -230,6 +232,19 @@ func _build_car() -> void:
 	car.set_script(load("res://scripts/car.gd"))
 	car.position = Vector3(0, 0.1, 2)
 	add_child(car)
+	car.set_physics_process(false)
+
+func _build_traffic() -> void:
+	var traffic_colors := [Color(0.12, 0.24, 0.58), Color(0.72, 0.72, 0.68), Color(0.12, 0.12, 0.14), Color(0.62, 0.34, 0.08), Color(0.08, 0.34, 0.25)]
+	for i in range(8):
+		var traffic_car := CharacterBody3D.new()
+		traffic_car.name = "TrafficCar_%02d" % i
+		traffic_car.set_script(load("res://scripts/traffic_car.gd"))
+		traffic_car.start_segment = i % 4
+		traffic_car.start_progress = 0.12 + float(i / 4) * 0.48
+		traffic_car.cruise_speed = 9.0 + float(i % 3) * 1.5
+		traffic_car.paint_color = traffic_colors[i % traffic_colors.size()]
+		add_child(traffic_car)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -257,6 +272,7 @@ func _build_hud() -> void:
 
 func _enter_car() -> void:
 	driving = true
+	car.set_physics_process(true)
 	player.visible = false
 	player.set_physics_process(false)
 	player.camera.current = false
@@ -265,6 +281,7 @@ func _enter_car() -> void:
 
 func _exit_car() -> void:
 	driving = false
+	car.set_physics_process(false)
 	car.camera.current = false
 	player.global_position = car.global_position + car.global_transform.basis.x * 2.2 + Vector3.UP * 0.2
 	player.velocity = Vector3.ZERO
