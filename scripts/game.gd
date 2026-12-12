@@ -532,17 +532,6 @@ func _on_player_traffic_bumped() -> void:
 	error_label.show()
 	error_timer.start()
 
-func _on_player_traffic_bumped() -> void:
-	traffic_hits += 1
-	if traffic_hits < 5:
-		return
-	traffic_hits = 0
-	player.global_position = player_spawn
-	player.velocity = Vector3.ZERO
-	player.rotation.y = 0.0
-	player.camera.rotation.x = deg_to_rad(-14)
-	error_label.show()
-	error_timer.start()
 
 func _format_cash(value: int) -> String:
 	var raw := str(value)
