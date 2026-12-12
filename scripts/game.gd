@@ -124,7 +124,7 @@ func _build_city() -> void:
 	var palette: Array[Color] = [Color(0.36, 0.39, 0.42), Color(0.49, 0.43, 0.36), Color(0.28, 0.35, 0.41), Color(0.54, 0.53, 0.48), Color(0.27, 0.30, 0.32), Color(0.42, 0.34, 0.29)]
 	for x in range(-3, 3):
 		for z in range(-3, 3):
-			var seed_value := abs(x * 37 + z * 23)
+			var seed_value: int = absi(x * 37 + z * 23)
 			var height := 11.0 + float(seed_value % 11) * 2.8
 			var width := 22.0 + float(seed_value % 4) * 3.0
 			var depth := 22.0 + float((seed_value + 2) % 4) * 3.0
