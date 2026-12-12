@@ -17,10 +17,6 @@ var traffic_hits := 0
 var error_label: Label
 var error_timer: Timer
 var player_spawn := Vector3(0, 0.15, 8)
-var traffic_hits := 0
-var error_label: Label
-var error_timer: Timer
-var player_spawn := Vector3(0, 0.15, 8)
 
 func _ready() -> void:
 	_build_environment()
