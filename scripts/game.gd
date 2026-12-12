@@ -7,6 +7,12 @@ var cash := 2500
 var hud_label: Label
 var prompt_label: Label
 var mission_label: Label
+var shop_panel: PanelContainer
+var shop_status: Label
+var weapon_label: Label
+var shop_position := Vector3(22, 0, 22)
+var selected_weapon := "Нет"
+var weapon_model: Node3D
 
 func _ready() -> void:
 	_build_environment()
@@ -14,6 +20,7 @@ func _ready() -> void:
 	_build_player()
 	_build_car()
 	_build_traffic()
+	_build_weapon_shop()
 	_build_hud()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -22,16 +29,29 @@ func _process(_delta: float) -> void:
 		return
 	if driving:
 		prompt_label.text = "E — выйти из автомобиля"
+	elif player.global_position.distance_to(shop_position) < 9.0:
+		prompt_label.text = "E — открыть магазин оружия"
 	else:
 		prompt_label.text = "E — сесть в автомобиль" if player.global_position.distance_to(car.global_position) < 4.0 else "WASD — движение   SPACE — прыжок"
 	hud_label.text = "GRANDCITY     $ %s     ЗДОРОВЬЕ 100     РОЗЫСК: 0" % _format_cash(cash)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
-		if driving:
-			_exit_car()
-		elif player.global_position.distance_to(car.global_position) < 4.0:
-			_enter_car()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE and shop_panel.visible:
+			shop_panel.hide()
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif event.keycode == KEY_E:
+			if shop_panel.visible:
+				shop_panel.hide()
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			elif not driving and player.global_position.distance_to(shop_position) < 9.0:
+				shop_panel.show()
+				_refresh_shop_status()
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			elif driving:
+				_exit_car()
+			elif player.global_position.distance_to(car.global_position) < 4.0:
+				_enter_car()
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -245,6 +265,126 @@ func _build_traffic() -> void:
 		traffic_car.set("cruise_speed", 9.0 + float(i % 3) * 1.5)
 		traffic_car.set("paint_color", traffic_colors[i % traffic_colors.size()])
 		add_child(traffic_car)
+
+func _build_traffic() -> void:
+	var traffic_colors := [Color(0.12, 0.24, 0.58), Color(0.72, 0.72, 0.68), Color(0.12, 0.12, 0.14), Color(0.62, 0.34, 0.08), Color(0.08, 0.34, 0.25), Color(0.55, 0.08, 0.07), Color(0.42, 0.44, 0.46), Color(0.78, 0.72, 0.52)]
+	for i in range(28):
+		var traffic_car := CharacterBody3D.new()
+		traffic_car.name = "TrafficCar_%02d" % i
+		traffic_car.set_script(load("res://scripts/traffic_car.gd"))
+		traffic_car.set("start_segment", int(float(i) * 4.0 / 28.0))
+		traffic_car.set("start_progress", fposmod(float(i) * 0.571, 1.0))
+		traffic_car.set("cruise_speed", 8.5 + float(i % 6) * 1.15)
+		traffic_car.set("paint_color", traffic_colors[i % traffic_colors.size()])
+		add_child(traffic_car)
+
+func _build_weapon_shop() -> void:
+	var shop := StaticBody3D.new()
+	shop.name = "WeaponShop"
+	shop.position = shop_position
+	var wall_mat := _mat(Color(0.12, 0.15, 0.18), 0.25, 0.65)
+	var glass_mat := _mat(Color(0.025, 0.11, 0.15), 0.35, 0.18)
+	var sign_mat := _mat(Color(0.05, 0.55, 0.68), 0.2, 0.25)
+	sign_mat.emission_enabled = true
+	sign_mat.emission = Color(0.02, 0.48, 0.7)
+	sign_mat.emission_energy_multiplier = 1.8
+	var body_mesh := _make_box(Vector3(0, 3.0, 0), Vector3(14, 6, 12), wall_mat)
+	shop.add_child(body_mesh)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(14, 6, 12)
+	collision.shape = shape
+	collision.position.y = 3.0
+	shop.add_child(collision)
+	shop.add_child(_make_box(Vector3(0, 4.2, -6.08), Vector3(8.8, 1.8, 0.12), glass_mat))
+	shop.add_child(_make_box(Vector3(0, 5.2, -6.18), Vector3(9.8, 0.65, 0.18), sign_mat))
+	var sign_text := Label3D.new()
+	sign_text.text = "AMMO  •  ОРУЖИЕ"
+	sign_text.position = Vector3(0, 5.2, -6.31)
+	sign_text.font_size = 48
+	sign_text.pixel_size = 0.008
+	sign_text.modulate = Color(0.7, 0.96, 1.0)
+	shop.add_child(sign_text)
+	add_child(shop)
+
+	shop_panel = PanelContainer.new()
+	shop_panel.name = "WeaponShopMenu"
+	shop_panel.set_anchors_preset(Control.PRESET_CENTER)
+	shop_panel.position = Vector2(-220, -190)
+	shop_panel.custom_minimum_size = Vector2(440, 380)
+	shop_panel.hide()
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.035, 0.055, 0.075, 0.97)
+	panel_style.border_color = Color(0.12, 0.62, 0.78)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(10)
+	panel_style.content_margin_left = 22
+	panel_style.content_margin_right = 22
+	panel_style.content_margin_top = 18
+	panel_style.content_margin_bottom = 18
+	shop_panel.add_theme_stylebox_override("panel", panel_style)
+	var shop_layer := CanvasLayer.new()
+	shop_layer.layer = 5
+	add_child(shop_layer)
+	shop_layer.add_child(shop_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	shop_panel.add_child(column)
+	var title := Label.new()
+	title.text = "ОРУЖЕЙНЫЙ МАГАЗИН"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 23)
+	title.add_theme_color_override("font_color", Color(0.35, 0.85, 1.0))
+	column.add_child(title)
+	shop_status = Label.new()
+	shop_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_status.add_theme_font_size_override("font_size", 17)
+	column.add_child(shop_status)
+	_add_shop_item(column, "Пистолет", "Надёжное оружие на каждый день", 500)
+	_add_shop_item(column, "Дробовик", "Мощный выстрел на близкой дистанции", 1200)
+	_add_shop_item(column, "Штурмовая винтовка", "Универсальное автоматическое оружие", 2000)
+	var close_button := Button.new()
+	close_button.text = "Закрыть  [ESC]"
+	close_button.custom_minimum_size.y = 42
+	close_button.pressed.connect(func():
+		shop_panel.hide()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	)
+	column.add_child(close_button)
+
+func _add_shop_item(parent: VBoxContainer, weapon_name: String, description: String, price: int) -> void:
+	var button := Button.new()
+	button.text = "%s  —  $%d\n%s" % [weapon_name, price, description]
+	button.custom_minimum_size.y = 66
+	button.pressed.connect(_buy_weapon.bind(weapon_name, price))
+	parent.add_child(button)
+
+func _buy_weapon(weapon_name: String, price: int) -> void:
+	if cash < price:
+		shop_status.text = "Не хватает денег! Баланс: $%s" % _format_cash(cash)
+		return
+	cash -= price
+	selected_weapon = weapon_name
+	_equip_weapon_model()
+	_refresh_shop_status()
+	hud_label.text = "GRANDCITY     $ %s     ОРУЖИЕ: %s" % [_format_cash(cash), selected_weapon]
+
+func _refresh_shop_status() -> void:
+	shop_status.text = "Баланс: $%s     Выбрано: %s" % [_format_cash(cash), selected_weapon]
+
+func _equip_weapon_model() -> void:
+	if is_instance_valid(weapon_model):
+		weapon_model.queue_free()
+	weapon_model = Node3D.new()
+	weapon_model.name = "EquippedWeapon"
+	weapon_model.position = Vector3(0.43, 1.2, -0.28)
+	player.add_child(weapon_model)
+	var dark := _mat(Color(0.045, 0.055, 0.065), 0.65, 0.32)
+	var metal := _mat(Color(0.22, 0.25, 0.28), 0.82, 0.24)
+	var barrel_length := 0.48 if selected_weapon == "Пистолет" else (0.72 if selected_weapon == "Дробовик" else 0.95)
+	weapon_model.add_child(_make_box(Vector3(0, 0, -0.18), Vector3(0.13, 0.13, barrel_length), dark))
+	weapon_model.add_child(_make_box(Vector3(0, -0.11, -0.05), Vector3(0.11, 0.23, 0.14), metal))
+	weapon_model.add_child(_make_box(Vector3(0, 0.08, -0.2), Vector3(0.16, 0.045, 0.24), metal))
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
