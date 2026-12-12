@@ -7,14 +7,13 @@ extends CharacterBody3D
 
 var _segment: int = 0
 var _route: Array[Vector3] = [
-	Vector3(-160, 0.1, -160),
-	Vector3(160, 0.1, -160),
-	Vector3(160, 0.1, 160),
-	Vector3(-160, 0.1, 160)
+	Vector3(-80, 0.1, -80),
+	Vector3(80, 0.1, -80),
+	Vector3(80, 0.1, 80),
+	Vector3(-80, 0.1, 80)
 ]
 
 func _ready() -> void:
-	add_to_group("traffic")
 	add_to_group("traffic")
 	_segment = posmod(start_segment, _route.size())
 	var next_index := (_segment + 1) % _route.size()
