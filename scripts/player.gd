@@ -29,7 +29,8 @@ func _ready() -> void:
 
 	camera = Camera3D.new()
 	camera.name = "PlayerCamera"
-	camera.position = Vector3(0, 1.58, 0)
+	camera.position = Vector3(0, 2.45, 5.2)
+	camera.rotation.x = deg_to_rad(-14)
 	camera.current = true
 	camera.fov = 78.0
 	add_child(camera)
