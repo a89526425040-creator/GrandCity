@@ -34,8 +34,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --editor --path . --quit
-          godot --headless --path . --quit-after 5
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-editor-check.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|ERROR:" /tmp/godot-editor-check.log; then
+            echo "Godot reported script or project errors during editor validation."
+            exit 1
+          fi
+          godot --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-runtime-check.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|ERROR:" /tmp/godot-runtime-check.log; then
+            echo "Godot reported script or runtime errors during startup."
+            exit 1
+          fi
 
       - name: Export self-contained Windows executable
         shell: bash
