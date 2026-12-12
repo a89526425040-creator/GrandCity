@@ -15,6 +15,7 @@ var _route: Array[Vector3] = [
 
 func _ready() -> void:
 	add_to_group("traffic")
+	add_to_group("traffic")
 	_segment = posmod(start_segment, _route.size())
 	var next_index := (_segment + 1) % _route.size()
 	global_position = _route[_segment].lerp(_route[next_index], start_progress)
