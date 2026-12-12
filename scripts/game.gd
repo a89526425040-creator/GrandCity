@@ -287,12 +287,55 @@ func _build_weapon_shop() -> void:
 	shop.add_child(_make_box(Vector3(0, 4.2, -6.08), Vector3(8.8, 1.8, 0.12), glass_mat))
 	shop.add_child(_make_box(Vector3(0, 5.2, -6.18), Vector3(9.8, 0.65, 0.18), sign_mat))
 	var sign_text := Label3D.new()
-	sign_text.text = "AMMO  •  ОРУЖИЕ"
+	sign_text.text = "ОРУЖИЕ  •  AMMO"
 	sign_text.position = Vector3(0, 5.2, -6.31)
-	sign_text.font_size = 48
-	sign_text.pixel_size = 0.008
+	sign_text.font_size = 64
+	sign_text.pixel_size = 0.012
 	sign_text.modulate = Color(0.7, 0.96, 1.0)
 	shop.add_child(sign_text)
+
+	# Высокая светящаяся метка, чтобы магазин было видно издалека.
+	var marker := Node3D.new()
+	marker.name = "WeaponShopMarker"
+	marker.position = Vector3(0, 6.0, 0)
+	shop.add_child(marker)
+	var beacon_mat := _mat(Color(0.05, 0.78, 1.0), 0.25, 0.2)
+	beacon_mat.emission_enabled = true
+	beacon_mat.emission = Color(0.02, 0.55, 1.0)
+	beacon_mat.emission_energy_multiplier = 3.0
+	var beacon := MeshInstance3D.new()
+	var beacon_mesh := CylinderMesh.new()
+	beacon_mesh.top_radius = 0.09
+	beacon_mesh.bottom_radius = 0.16
+	beacon_mesh.height = 3.2
+	beacon.mesh = beacon_mesh
+	beacon.position.y = 1.6
+	beacon.material_override = beacon_mat
+	marker.add_child(beacon)
+
+	var marker_ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.48
+	ring_mesh.outer_radius = 0.62
+	marker_ring.mesh = ring_mesh
+	marker_ring.position.y = 3.0
+	marker_ring.material_override = beacon_mat
+	marker.add_child(marker_ring)
+
+	# Простая объёмная пиктограмма пистолета над вывеской.
+	marker.add_child(_make_box(Vector3(0, 3.65, 0), Vector3(1.05, 0.16, 0.24), beacon_mat))
+	marker.add_child(_make_box(Vector3(-0.2, 3.43, 0), Vector3(0.22, 0.42, 0.22), beacon_mat))
+	marker.add_child(_make_box(Vector3(0.52, 3.65, 0), Vector3(0.28, 0.28, 0.28), beacon_mat))
+
+	var marker_text := Label3D.new()
+	marker_text.name = "WeaponShopMarkerText"
+	marker_text.text = "ОРУЖИЕ\\nМАГАЗИН"
+	marker_text.position = Vector3(0, 4.65, 0)
+	marker_text.font_size = 76
+	marker_text.pixel_size = 0.012
+	marker_text.modulate = Color(0.72, 0.96, 1.0)
+	marker_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.add_child(marker_text)
 	add_child(shop)
 
 	shop_panel = PanelContainer.new()
