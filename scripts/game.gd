@@ -17,6 +17,7 @@ var traffic_hits := 0
 var error_label: Label
 var error_timer: Timer
 var player_spawn := Vector3(0, 0.15, 8)
+var _traffic_contact_ids: Dictionary = {}
 
 func _ready() -> void:
 	_build_environment()
@@ -37,6 +38,7 @@ func _process(_delta: float) -> void:
 		prompt_label.text = "E — открыть магазин оружия"
 	else:
 		prompt_label.text = "E — сесть в автомобиль" if player.global_position.distance_to(car.global_position) < 4.0 else "WASD — движение   SPACE — прыжок"
+	_check_traffic_impacts()
 	hud_label.text = "GRANDCITY     $ %s     ЗДОРОВЬЕ 100     РОЗЫСК: 0" % _format_cash(cash)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -249,7 +251,6 @@ func _build_player() -> void:
 	player.set_script(load("res://scripts/player.gd"))
 	player.position = player_spawn
 	add_child(player)
-	player.traffic_bumped.connect(_on_player_traffic_bumped)
 
 func _build_car() -> void:
 	car = CharacterBody3D.new()
@@ -473,33 +474,6 @@ func _build_hud() -> void:
 	error_timer.timeout.connect(func(): error_label.hide())
 	layer.add_child(error_timer)
 
-	error_label = Label.new()
-	error_label.name = "VehicleImpactError"
-	error_label.anchor_left = 0.5
-	error_label.anchor_top = 0.38
-	error_label.anchor_right = 0.5
-	error_label.anchor_bottom = 0.38
-	error_label.offset_left = -330
-	error_label.offset_top = -70
-	error_label.offset_right = 330
-	error_label.offset_bottom = 70
-	error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	error_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	error_label.add_theme_font_size_override("font_size", 30)
-	error_label.add_theme_color_override("font_color", Color(1.0, 0.18, 0.12))
-	error_label.add_theme_color_override("font_shadow_color", Color.BLACK)
-	error_label.add_theme_constant_override("shadow_offset_x", 3)
-	error_label.add_theme_constant_override("shadow_offset_y", 3)
-	error_label.text = "FATAL ERROR\\nVEHICLE IMPACT LIMIT EXCEEDED\\nRESPAWNING..."
-	error_label.hide()
-	layer.add_child(error_label)
-
-	error_timer = Timer.new()
-	error_timer.one_shot = true
-	error_timer.wait_time = 2.8
-	error_timer.timeout.connect(func(): error_label.hide())
-	layer.add_child(error_timer)
-
 func _enter_car() -> void:
 	driving = true
 	car.set_physics_process(true)
@@ -519,12 +493,28 @@ func _exit_car() -> void:
 	player.set_physics_process(true)
 	player.camera.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-func _on_player_traffic_bumped() -> void:
-	traffic_hits += 1
-	if traffic_hits < 5:
+ 
+func _check_traffic_impacts() -> void:
+	if driving or (shop_panel != null and shop_panel.visible):
 		return
+	var current_contacts: Dictionary = {}
+	for traffic_car in get_tree().get_nodes_in_group("traffic"):
+		if not is_instance_valid(traffic_car):
+			continue
+		var local_player: Vector3 = traffic_car.to_local(player.global_position)
+		var touching: bool = absf(local_player.x) < 1.35 and absf(local_player.z) < 2.35 and absf(local_player.y) < 2.0
+		if touching:
+			var traffic_id: int = traffic_car.get_instance_id()
+			current_contacts[traffic_id] = true
+			if not _traffic_contact_ids.has(traffic_id):
+				traffic_hits += 1
+				if traffic_hits >= 5:
+					_trigger_traffic_easter_egg()
+	_traffic_contact_ids = current_contacts
+
+func _trigger_traffic_easter_egg() -> void:
 	traffic_hits = 0
+	_traffic_contact_ids.clear()
 	player.global_position = player_spawn
 	player.velocity = Vector3.ZERO
 	player.rotation.y = 0.0
