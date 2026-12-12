@@ -13,15 +13,29 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Godot 4.4.1 Windows export templates
+        run: |
+          set -eu
+          mkdir -p /tmp/godot-templates "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          curl -fL --retry 3 "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz" -o /tmp/godot-templates/export_templates.tpz
+          unzip -q /tmp/godot-templates/export_templates.tpz -d /tmp/godot-templates/unpacked
+          cp -a /tmp/godot-templates/unpacked/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/windows_release_x86_64.exe"
+          test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/windows_debug_x86_64.exe"
+
       - name: Validate project and scripts
         run: godot --headless --editor --path . --quit
+
       - name: Export Windows build
         run: |
           mkdir -p build
           godot --headless --path . --export-release "Windows Desktop" build/GrandCity.exe
+          test -s build/GrandCity.exe
+
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: GrandCity-Windows
-          path: build/
+          path: build/GrandCity.exe
           if-no-files-found: error
