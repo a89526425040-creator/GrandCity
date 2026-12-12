@@ -255,18 +255,6 @@ func _build_car() -> void:
 	car.set_physics_process(false)
 
 func _build_traffic() -> void:
-	var traffic_colors := [Color(0.12, 0.24, 0.58), Color(0.72, 0.72, 0.68), Color(0.12, 0.12, 0.14), Color(0.62, 0.34, 0.08), Color(0.08, 0.34, 0.25)]
-	for i in range(8):
-		var traffic_car := CharacterBody3D.new()
-		traffic_car.name = "TrafficCar_%02d" % i
-		traffic_car.set_script(load("res://scripts/traffic_car.gd"))
-		traffic_car.set("start_segment", i % 4)
-		traffic_car.set("start_progress", 0.12 + float(i / 4) * 0.48)
-		traffic_car.set("cruise_speed", 9.0 + float(i % 3) * 1.5)
-		traffic_car.set("paint_color", traffic_colors[i % traffic_colors.size()])
-		add_child(traffic_car)
-
-func _build_traffic() -> void:
 	var traffic_colors := [Color(0.12, 0.24, 0.58), Color(0.72, 0.72, 0.68), Color(0.12, 0.12, 0.14), Color(0.62, 0.34, 0.08), Color(0.08, 0.34, 0.25), Color(0.55, 0.08, 0.07), Color(0.42, 0.44, 0.46), Color(0.78, 0.72, 0.52)]
 	for i in range(28):
 		var traffic_car := CharacterBody3D.new()
