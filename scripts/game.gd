@@ -26,6 +26,7 @@ var health_bar: ProgressBar
 var health_label: Label
 var _police_damage_timer: float = 0.0
 var _shoot_cooldown: float = 0.0
+var _police_deployment_checked: Dictionary = {}
 
 func _ready() -> void:
 	_build_environment()
@@ -49,6 +50,7 @@ func _process(delta: float) -> void:
 		prompt_label.text = "E — сесть в автомобиль" if player.global_position.distance_to(car.global_position) < 4.0 else "WASD — движение   SPACE — прыжок"
 	_check_traffic_impacts()
 	_update_player_health(delta)
+	_update_police_deployment()
 	_update_combat(delta)
 	hud_label.text = "GRANDCITY     $ %s     РОЗЫСК: %s" % [_format_cash(cash), "★".repeat(wanted_level)]
 	if is_instance_valid(health_bar):
@@ -534,6 +536,50 @@ func _build_hud() -> void:
 	error_timer.wait_time = 2.8
 	error_timer.timeout.connect(func(): error_label.hide())
 	layer.add_child(error_timer)
+
+func _update_police_deployment() -> void:
+	if wanted_level <= 0 or not is_instance_valid(player):
+		return
+	for police_car in police_cars:
+		if not is_instance_valid(police_car):
+			continue
+		var police_id: int = police_car.get_instance_id()
+		if _police_deployment_checked.has(police_id):
+			continue
+		if police_car.global_position.distance_to(player.global_position) > 20.0:
+			continue
+		_police_deployment_checked[police_id] = true
+		for side in [-1.0, 1.0]:
+			var officer := CharacterBody3D.new()
+			officer.name = "ArmedPoliceOfficer_%d" % police_id
+			officer.set_script(load("res://scripts/police_officer.gd"))
+			officer.set("target", player)
+			officer.set("game_controller", self)
+			officer.set("shirt_color", Color(0.035, 0.07, 0.14))
+			officer.position = police_car.global_position + police_car.global_transform.basis.x * side * 2.3 + Vector3(0, 0.1, 0.8)
+			add_child(officer)
+
+func _apply_police_bullet(hit_position: Vector3) -> void:
+	if driving or not is_instance_valid(player):
+		return
+	var local_hit: Vector3 = player.to_local(hit_position)
+	var multiplier: float = 1.0
+	var zone: String = "тело"
+	if local_hit.y >= 1.48:
+		multiplier = 2.0
+		zone = "голова"
+	elif local_hit.y < 0.68:
+		multiplier = 0.55
+		zone = "ноги"
+	var damage: float = 12.0 * multiplier
+	player_health = maxf(0.0, player_health - damage)
+	if is_instance_valid(health_bar):
+		health_bar.value = player_health
+		health_label.text = "ЗДОРОВЬЕ  %d / 100  (-%d: %s)" % [int(round(player_health)), int(round(damage)), zone]
+	if player_health <= 0.0:
+		player.global_position = player_spawn
+		player.velocity = Vector3.ZERO
+		player_health = 100.0
 
 func _update_combat(delta: float) -> void:
 	_shoot_cooldown = maxf(0.0, _shoot_cooldown - delta)
