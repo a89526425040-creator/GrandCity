@@ -546,18 +546,24 @@ func _update_police_deployment() -> void:
 		var police_id: int = police_car.get_instance_id()
 		if _police_deployment_checked.has(police_id):
 			continue
-		if police_car.global_position.distance_to(player.global_position) > 20.0:
+		if police_car.global_position.distance_to(player.global_position) > 24.0:
 			continue
+		# Сначала патрульная машина полностью тормозит, затем открывается выход.
+		police_car.set("deployment_requested", true)
+		if police_car.velocity.length() > 0.45:
+			continue
+		police_car.set("pursuit_active", false)
 		_police_deployment_checked[police_id] = true
+		var exit_right: Vector3 = police_car.global_transform.basis.x
 		for side in [-1.0, 1.0]:
 			var officer := CharacterBody3D.new()
-			officer.name = "ArmedPoliceOfficer_%d" % police_id
+			officer.name = "ArmedPoliceOfficer_%d_%s" % [police_id, "L" if side < 0.0 else "R"]
 			officer.set_script(load("res://scripts/police_officer.gd"))
 			officer.set("target", player)
 			officer.set("game_controller", self)
 			officer.set("shirt_color", Color(0.035, 0.07, 0.14))
-			officer.position = police_car.global_position + police_car.global_transform.basis.x * side * 2.3 + Vector3(0, 0.1, 0.8)
 			add_child(officer)
+			officer.global_position = police_car.global_position + exit_right * side * 2.2 + Vector3(0, 0.12, 0.0)
 
 func _apply_police_bullet(hit_position: Vector3) -> void:
 	if driving or not is_instance_valid(player):
@@ -566,12 +572,12 @@ func _apply_police_bullet(hit_position: Vector3) -> void:
 	var multiplier: float = 1.0
 	var zone: String = "тело"
 	if local_hit.y >= 1.48:
-		multiplier = 2.0
+		multiplier = 1.5
 		zone = "голова"
 	elif local_hit.y < 0.68:
 		multiplier = 0.55
 		zone = "ноги"
-	var damage: float = 12.0 * multiplier
+	var damage: float = 4.0 * multiplier
 	player_health = maxf(0.0, player_health - damage)
 	if is_instance_valid(health_bar):
 		health_bar.value = player_health
