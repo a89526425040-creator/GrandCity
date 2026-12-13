@@ -4,6 +4,7 @@ extends CharacterBody3D
 @export var pursuit_active: bool = true
 @export var chase_speed: float = 15.0
 @export var steering_rate: float = 2.8
+@export var deployment_requested: bool = false
 
 var _red_light: MeshInstance3D
 var _blue_light: MeshInstance3D
@@ -60,26 +61,33 @@ func _build_police_vehicle() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not pursuit_active or not is_instance_valid(target):
-		velocity = Vector3.ZERO
-		return
-	var offset: Vector3 = target.global_position - global_position
-	offset.y = 0.0
-	var distance: float = offset.length()
-	if distance > 5.0:
-		var direction: Vector3 = offset.normalized()
-		var desired_yaw: float = atan2(-direction.x, -direction.z)
-		rotation.y = lerp_angle(rotation.y, desired_yaw, minf(delta * steering_rate, 1.0))
-		var forward: Vector3 = -global_transform.basis.z
-		velocity.x = forward.x * chase_speed
-		velocity.z = forward.z * chase_speed
+		_brake_to_stop(delta)
 	else:
-		velocity.x = move_toward(velocity.x, 0.0, chase_speed * delta * 2.0)
-		velocity.z = move_toward(velocity.z, 0.0, chase_speed * delta * 2.0)
-	velocity.y -= 18.0 * delta
-	move_and_slide()
+		var offset: Vector3 = target.global_position - global_position
+		offset.y = 0.0
+		var distance: float = offset.length()
+		if deployment_requested:
+			_brake_to_stop(delta)
+		elif distance > 5.0:
+			var direction: Vector3 = offset.normalized()
+			var desired_yaw: float = atan2(-direction.x, -direction.z)
+			rotation.y = lerp_angle(rotation.y, desired_yaw, minf(delta * steering_rate, 1.0))
+			var forward: Vector3 = -global_transform.basis.z
+			velocity.x = forward.x * chase_speed
+			velocity.z = forward.z * chase_speed
+		else:
+			_brake_to_stop(delta)
+		velocity.y -= 18.0 * delta
+		move_and_slide()
 	_light_phase += delta * 9.0
 	_red_light.visible = sin(_light_phase) > 0.0
 	_blue_light.visible = sin(_light_phase) <= 0.0
+
+func _brake_to_stop(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, chase_speed * delta * 3.5)
+	velocity.z = move_toward(velocity.z, 0.0, chase_speed * delta * 3.5)
+	velocity.y -= 18.0 * delta
+	move_and_slide()
 
 func _mat(color: Color, metallic: float, roughness: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
