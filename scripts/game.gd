@@ -20,6 +20,12 @@ var error_label: Label
 var error_timer: Timer
 var player_spawn := Vector3(0, 0.15, 8)
 var _traffic_contact_ids: Dictionary = {}
+var pedestrians: Array[Node3D] = []
+var player_health: float = 100.0
+var health_bar: ProgressBar
+var health_label: Label
+var _police_damage_timer: float = 0.0
+var _shoot_cooldown: float = 0.0
 
 func _ready() -> void:
 	_build_environment()
@@ -27,11 +33,12 @@ func _ready() -> void:
 	_build_player()
 	_build_car()
 	_build_traffic()
+	_build_pedestrians()
 	_build_weapon_shop()
 	_build_hud()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_instance_valid(player) or not is_instance_valid(car):
 		return
 	if driving:
@@ -41,7 +48,14 @@ func _process(_delta: float) -> void:
 	else:
 		prompt_label.text = "E — сесть в автомобиль" if player.global_position.distance_to(car.global_position) < 4.0 else "WASD — движение   SPACE — прыжок"
 	_check_traffic_impacts()
-	hud_label.text = "GRANDCITY     $ %s     ЗДОРОВЬЕ 100     РОЗЫСК: %s" % [_format_cash(cash), "★".repeat(wanted_level)]
+	_update_player_health(delta)
+	_update_combat(delta)
+	hud_label.text = "GRANDCITY     $ %s     РОЗЫСК: %s" % [_format_cash(cash), "★".repeat(wanted_level)]
+	if is_instance_valid(health_bar):
+		health_bar.value = player_health
+		health_label.text = "ЗДОРОВЬЕ  %d / 100" % int(round(player_health))
+	if is_instance_valid(weapon_label):
+		weapon_label.text = "ОРУЖИЕ: %s  |  ЛКМ — стрелять" % selected_weapon
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -274,6 +288,22 @@ func _build_traffic() -> void:
 		traffic_car.set("paint_color", traffic_colors[i % traffic_colors.size()])
 		add_child(traffic_car)
 
+func _build_pedestrians() -> void:
+	var shirts: Array[Color] = [Color(0.12, 0.28, 0.68), Color(0.62, 0.16, 0.12), Color(0.12, 0.42, 0.28), Color(0.65, 0.48, 0.16), Color(0.38, 0.2, 0.52), Color(0.24, 0.34, 0.38)]
+	for i in range(30):
+		var cell_x: int = -240 + (i % 6) * 80
+		var cell_z: int = -240 + int(i / 6) * 80
+		var route: Array[Vector3] = [Vector3(float(cell_x) + 10.0, 0.1, float(cell_z) + 10.0), Vector3(float(cell_x) + 70.0, 0.1, float(cell_z) + 10.0), Vector3(float(cell_x) + 70.0, 0.1, float(cell_z) + 70.0), Vector3(float(cell_x) + 10.0, 0.1, float(cell_z) + 70.0)]
+		var npc := CharacterBody3D.new()
+		npc.name = "Pedestrian_%02d" % i
+		npc.set_script(load("res://scripts/pedestrian.gd"))
+		npc.set("route", route)
+		npc.set("route_index", i % route.size())
+		npc.set("shirt_color", shirts[i % shirts.size()])
+		npc.set("walk_speed", 1.8 + float(i % 5) * 0.22)
+		add_child(npc)
+		pedestrians.append(npc)
+
 func _build_weapon_shop() -> void:
 	var shop := StaticBody3D.new()
 	shop.name = "WeaponShop"
@@ -449,6 +479,35 @@ func _build_hud() -> void:
 	mission_label.add_theme_color_override("font_color", Color(0.78, 0.84, 0.9))
 	layer.add_child(mission_label)
 
+	health_label = Label.new()
+	health_label.position = Vector2(24, 78)
+	health_label.add_theme_font_size_override("font_size", 16)
+	health_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.62))
+	layer.add_child(health_label)
+	health_bar = ProgressBar.new()
+	health_bar.position = Vector2(24, 102)
+	health_bar.custom_minimum_size = Vector2(230, 18)
+	health_bar.size = Vector2(230, 18)
+	health_bar.min_value = 0
+	health_bar.max_value = 100
+	health_bar.value = 100
+	layer.add_child(health_bar)
+	weapon_label = Label.new()
+	weapon_label.position = Vector2(24, 130)
+	weapon_label.add_theme_font_size_override("font_size", 15)
+	weapon_label.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+	layer.add_child(weapon_label)
+	var crosshair := Label.new()
+	crosshair.text = "+"
+	crosshair.anchor_left = 0.5
+	crosshair.anchor_top = 0.5
+	crosshair.anchor_right = 0.5
+	crosshair.anchor_bottom = 0.5
+	crosshair.position = Vector2(-7, -15)
+	crosshair.add_theme_font_size_override("font_size", 25)
+	crosshair.add_theme_color_override("font_color", Color.WHITE)
+	layer.add_child(crosshair)
+
 	error_label = Label.new()
 	error_label.name = "VehicleImpactError"
 	error_label.anchor_left = 0.5
@@ -475,6 +534,51 @@ func _build_hud() -> void:
 	error_timer.wait_time = 2.8
 	error_timer.timeout.connect(func(): error_label.hide())
 	layer.add_child(error_timer)
+
+func _update_combat(delta: float) -> void:
+	_shoot_cooldown = maxf(0.0, _shoot_cooldown - delta)
+	if driving or (shop_panel != null and shop_panel.visible) or selected_weapon == "Нет":
+		return
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _shoot_cooldown <= 0.0:
+		_fire_weapon()
+		_shoot_cooldown = 0.34 if selected_weapon == "Пистолет" else (0.82 if selected_weapon == "Дробовик" else 0.12)
+
+func _fire_weapon() -> void:
+	if not is_instance_valid(player) or not is_instance_valid(player.camera):
+		return
+	var camera: Camera3D = player.camera
+	var pellets: int = 7 if selected_weapon == "Дробовик" else 1
+	var damage: float = 45.0 if selected_weapon == "Пистолет" else (16.0 if selected_weapon == "Дробовик" else 24.0)
+	var space := get_world_3d().direct_space_state
+	for pellet in range(pellets):
+		var spread_x: float = randf_range(-0.075, 0.075) if pellets > 1 else 0.0
+		var spread_y: float = randf_range(-0.055, 0.055) if pellets > 1 else 0.0
+		var direction: Vector3 = (-camera.global_transform.basis.z + camera.global_transform.basis.x * spread_x + camera.global_transform.basis.y * spread_y).normalized()
+		var origin: Vector3 = camera.global_position + direction * 0.45
+		var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 100.0)
+		query.exclude = [player.get_rid()]
+		var hit: Dictionary = space.intersect_ray(query)
+		if hit.is_empty():
+			continue
+		var collider: Object = hit.get("collider")
+		if collider != null and collider.has_method("take_damage"):
+			collider.call("take_damage", damage)
+
+func _update_player_health(delta: float) -> void:
+	if driving or wanted_level <= 0:
+		return
+	_police_damage_timer = maxf(0.0, _police_damage_timer - delta)
+	if _police_damage_timer > 0.0:
+		return
+	for police in police_cars:
+		if is_instance_valid(police) and police.global_position.distance_to(player.global_position) < 5.8:
+			player_health = maxf(0.0, player_health - 9.0)
+			_police_damage_timer = 1.0
+			if player_health <= 0.0:
+				player.global_position = player_spawn
+				player.velocity = Vector3.ZERO
+				player_health = 100.0
+			return
 
 func _enter_car() -> void:
 	driving = true
